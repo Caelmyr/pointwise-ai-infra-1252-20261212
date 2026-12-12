@@ -1,0 +1,1 @@
+"""Optics operations for StripFocus."""

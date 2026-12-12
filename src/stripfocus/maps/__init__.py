@@ -1,0 +1,1 @@
+"""Maps operations for StripFocus."""

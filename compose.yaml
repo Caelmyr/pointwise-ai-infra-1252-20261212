@@ -1,0 +1,9 @@
+services:
+  app:
+    build: .
+    ports:
+      - "127.0.0.1:24930:24930"
+    volumes:
+      - inspection:/data
+volumes:
+  inspection:

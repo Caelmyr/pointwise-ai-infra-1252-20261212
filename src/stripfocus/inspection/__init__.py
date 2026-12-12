@@ -1,0 +1,1 @@
+"""Inspection operations for StripFocus."""

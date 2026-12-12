@@ -1,0 +1,1 @@
+"""Stencil operations for StripFocus."""

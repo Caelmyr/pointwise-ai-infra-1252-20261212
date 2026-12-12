@@ -1,0 +1,1 @@
+"""Stage operations for StripFocus."""
