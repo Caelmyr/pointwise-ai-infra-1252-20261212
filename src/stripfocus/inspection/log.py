@@ -21,6 +21,10 @@ def install(connection):
     )''')
     connection.execute('''CREATE INDEX IF NOT EXISTS photos_by_order
         ON accepted_photos (job, ordinal)''')
+    connection.execute('''CREATE TABLE IF NOT EXISTS adoptions (
+        job TEXT NOT NULL REFERENCES stages (job), name TEXT NOT NULL, record TEXT NOT NULL,
+        PRIMARY KEY (job, name)
+    ) WITHOUT ROWID''')
 
 
 def decode(row):
@@ -59,3 +63,14 @@ def applied(connection, job):
 
 def completed_columns(connection, job):
     return {row['column'] for row in connection.execute('SELECT column FROM accepted_photos WHERE job = ?', (job,))}
+
+
+def get_adoption(connection, job, name):
+    row = connection.execute('SELECT record FROM adoptions WHERE (job, name) = (?, ?)', (job, name)).fetchone()
+    return json.loads(row['record']) if row else None
+
+
+def add_adoption(connection, job, name, record):
+    connection.execute('INSERT INTO adoptions VALUES (?, ?, ?)',
+                       (job, name, json.dumps(record, sort_keys=True)))
+    return record

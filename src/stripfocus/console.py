@@ -84,6 +84,7 @@ ROLL = {
     'cut-check': (stencil.compare_cuts, False), 'map-footprint': (maps.footprint, False),
 }
 JOB = {
+    'adopt-map': (inspection.adopt_map, True),
     'stage': (state, False), 'reach': (reach, False), 'turn': (rotate, True), 'pulse': (optics.capture, True),
     'align': (optics.diagnose, False), 'pulses': (optics.history, False), 'nominate': (inspection.nominate, True),
     'ticket': (ticket, False), 'ack': (inspection.acknowledge, True), 'photos': (output, False),

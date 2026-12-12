@@ -20,6 +20,7 @@ A persistent run separates image publication from the instrument job. Use a fres
 python3 -m stripfocus --db /tmp/stripfocus.sqlite demo
 python3 -m stripfocus --db /tmp/stripfocus.sqlite ingest examples/correction.json
 python3 -m stripfocus --db /tmp/stripfocus.sqlite trace examples/trace-left.json
+python3 -m stripfocus --db /tmp/stripfocus.sqlite adopt-map examples/adoption.json
 python3 -m stripfocus --db /tmp/stripfocus.sqlite changes examples/roll.json
 python3 -m stripfocus --db /tmp/stripfocus.sqlite near-stage examples/stage.json
 python3 -m stripfocus --db /tmp/stripfocus.sqlite serve --port 24930

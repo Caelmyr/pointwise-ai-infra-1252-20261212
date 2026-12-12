@@ -50,6 +50,13 @@ def turn(connection, carriage, direction):
     return fetch(connection, carriage.name)
 
 
+def repin(connection, carriage, generation):
+    """Point a job at an adopted map generation without moving the head."""
+    if generation != carriage.generation:
+        connection.execute('UPDATE stages SET generation = ? WHERE job = ?',
+                           (generation, carriage.name))
+
+
 def apply_move(connection, carriage, x):
     spent = movement(carriage, x)
     connection.execute('UPDATE stages SET head = ?, remaining = remaining - ? WHERE job = ?',

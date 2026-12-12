@@ -1,11 +1,15 @@
 """Allocate candidate exposures and consume them after a real pulse is saved."""
+from ..maps.index import publish
 from ..maps.service import get as select_map
+from ..optics.encoder import aligned_column, nominal_encoder
 from ..optics.service import fetch as read_pulse
 from ..roll.contracts import key
-from ..stage.service import apply_move, movement
+from ..stage.motion import plan_round
+from ..stage.service import apply_move, movement, repin
+from ..stencil.service import freeze_scores
 from ..storage import InvalidOperation
 from .contracts import Request
-from .log import add, applied, complete, completed_columns, get, install
+from .log import add, add_adoption, applied, complete, completed_columns, get, get_adoption, install
 
 
 def nominate(connection, roll, carriage, payload):
@@ -44,10 +48,53 @@ def acknowledge(connection, roll, carriage, payload):
     if item.turn != carriage.turn or item.generation != carriage.generation:
         raise InvalidOperation('nomination is from an earlier approach or map', 409)
     pulse = read_pulse(connection, carriage.name, token)
+    if pulse.direction != carriage.direction or pulse.turn != carriage.turn:
+        raise InvalidOperation('pulse does not belong to the current approach and turn', 409)
+    if aligned_column(roll, pulse) != item.score['x']:
+        raise InvalidOperation('pulse encoder does not resolve to the nominated column', 409)
     updated = apply_move(connection, carriage, item.score['x'])
     receipt = {'job': carriage.name, 'ticket': item.name, 'target': item.score, 'pulse': pulse.payload(),
                'generation': item.generation, 'remaining': updated.remaining, 'head': updated.head}
     return complete(connection, item, pulse, receipt)
+
+
+def adopt_map(connection, roll, carriage, payload):
+    """Republish the map from the latest sources and plan this round's shots.
+
+    The stored record is returned verbatim when the same adoption is replayed.
+    """
+    name = key(payload.get('adoption'), 'adoption')
+    stored = get_adoption(connection, carriage.name, name)
+    if stored is not None:
+        return stored
+    current = select_map(connection, roll.name)
+    published = publish(connection, roll.name, freeze_scores(connection, roll, {}))
+    pinned = select_map(connection, roll.name, carriage.generation)
+    width = roll.raster.width
+    start = carriage.y * width
+    before = pinned.chart['pixels'][start:start + width]
+    after = published.chart['pixels'][start:start + width]
+    entered, left = [], []
+    for old, new in zip(before, after, strict=True):
+        if new['candidate'] and not old['candidate']:
+            entered.append({'x': new['x'], 'contrast': new['contrast']})
+        elif old['candidate'] and not new['candidate']:
+            left.append({'x': old['x'], 'contrast': old['contrast']})
+    repin(connection, carriage, published.generation)
+    completed = completed_columns(connection, carriage.name)
+    eligible = [pixel['x'] for pixel in after if pixel['candidate'] and pixel['x'] not in completed]
+    itinerary, deferred = plan_round(carriage, eligible)
+    for step in itinerary:
+        step['encoder'] = nominal_encoder(roll, step['x'], step['direction'])
+    record = {'job': carriage.name, 'adoption': name, 'roll': roll.name, 'y': carriage.y,
+              'previous_generation': carriage.generation, 'generation': published.generation,
+              'sha256': published.sha256, 'published': published.generation != current.generation,
+              'entered': entered, 'left': left, 'completed': sorted(completed),
+              'head': carriage.head, 'direction': carriage.direction, 'turn': carriage.turn,
+              'remaining': carriage.remaining,
+              'stroke': itinerary[-1]['cumulative'] if itinerary else 0,
+              'itinerary': itinerary, 'deferred': deferred}
+    return add_adoption(connection, carriage.name, name, record)
 
 
 def traffic(connection, roll, carriage):
